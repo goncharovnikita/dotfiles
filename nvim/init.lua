@@ -9,20 +9,18 @@ vim.o.mat = 0
 vim.o.expandtab = false
 vim.o.smarttab = true
 vim.o.smartindent = true
-vim.g.noerrorbells = true
-vim.g.novisualbell = true
+vim.o.errorbells = false
 vim.o.cmdheight = 1
 vim.o.cursorline = true
-vim.g.signcolumn = "yes"
 vim.opt.signcolumn = "yes"
 
 vim.o.splitright = true
 vim.o.splitbelow = true
 vim.o.breakindent = true
 
-vim.g.nobackup = true
-vim.g.nowb = true
-vim.g.noswapfile = true
+vim.o.backup = false
+vim.o.writebackup = false
+vim.o.swapfile = false
 
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
@@ -39,18 +37,7 @@ vim.keymap.set("n", "<leader>sr", ":so ~/.config/nvim/init.lua<cr>", { silent = 
 vim.keymap.set("n", "<leader>ss", ":so %<cr>", { silent = true })
 vim.keymap.set("n", "<leader>fa", ":e #<cr>", { silent = true })
 
-vim.g.netrw_winsize = 20
-vim.g.netrw_keepdir = 1
-vim.g.netrw_banner = 0
-vim.g.netrw_localcopydircmd = "cp -r"
-vim.g.netrw_browse_split = 4
-vim.g.netrw_altv = 1
-vim.g.netrw_liststyle = 3
-
 local silent = { silent = true }
-
-vim.keymap.set("n", "<leader>nn", [[<cmd>Lexplore<cr>]], silent)
-vim.keymap.set("n", "<leader>nf", [[<cmd>Lexplore %:p:h<cr>]], silent)
 
 -- Disable default plugins
 vim.g.loaded_gzip = 1
@@ -99,7 +86,6 @@ local treesitter_langs = {
 	"go",
 	"bash",
 	"comment",
-	"dockerfile",
 	"fish",
 	"html",
 	"http",
@@ -107,8 +93,8 @@ local treesitter_langs = {
 	"lua",
 	"make",
 	"toml",
-	"vim",
 	"yaml",
+	"python",
 	"java",
 	"org",
 	"regex",
@@ -121,25 +107,6 @@ local treesitter_langs = {
 	"typescript",
 }
 
-local lsp_langs = {
-	"go",
-	"sh",
-	"bash",
-	"json",
-	"lua",
-	"yaml",
-	"python",
-	"java",
-	"cpp",
-	"c",
-	"elixir",
-}
-
-local snippets_langs = {
-	"go",
-	"lua",
-}
-
 local plugins = {
 	"tpope/vim-commentary",
 	"tpope/vim-surround",
@@ -150,7 +117,7 @@ local plugins = {
 	{
 		"nvim-treesitter/nvim-treesitter",
 		as = "treesitter",
-		version = "v0.9.1",
+		-- version = "v0.9.1",
 		dependencies = {
 			"nvim-treesitter/nvim-treesitter-textobjects",
 		},
@@ -254,20 +221,6 @@ local plugins = {
 		lazy = true,
 	},
 
-	-- Snippets
-	{
-		"L3MON4D3/LuaSnip",
-		version = "v2.*",
-		config = function()
-			local ls = require("luasnip")
-
-			vim.keymap.set("i", "<c-k>", function()
-				if ls.expand_or_jumpable() then ls.expand_or_jump() end
-			end, { silent = true })
-		end,
-		ft = snippets_langs,
-	},
-
 	-- CMP
 	{
 		"hrsh7th/nvim-cmp",
@@ -278,15 +231,11 @@ local plugins = {
 			"hrsh7th/cmp-nvim-lua",
 			"hrsh7th/cmp-nvim-lsp",
 			"hrsh7th/cmp-nvim-lsp-signature-help",
-			"saadparwaiz1/cmp_luasnip",
 		},
 		config = function()
 			local cmp = require("cmp")
 
 			cmp.setup({
-				snippet = {
-					expand = function(args) require("luasnip").lsp_expand(args.body) end,
-				},
 				mapping = {
 					["<C-Space>"] = cmp.mapping(cmp.mapping.complete(), { "i", "c" }),
 					["<C-n>"] = function(fallback)
@@ -312,7 +261,6 @@ local plugins = {
 					end,
 				},
 				sources = cmp.config.sources({
-					{ name = "luasnip" },
 					{ name = "nvim_lsp" },
 					{ name = "nvim_lsp_signature_help" },
 				}, {
@@ -357,125 +305,6 @@ local plugins = {
 	-- LSP
 	{
 		"neovim/nvim-lspconfig",
-		config = function()
-			local cfg = _G.localconfig and _G.localconfig.lsp_config or {}
-			local nvim_lsp = require("lspconfig")
-			local runtime_path = vim.split(package.path, ";")
-
-			local capabilities = require("cmp_nvim_lsp").default_capabilities()
-
-			local lsp_on_attach = function(_, bufnr)
-				local opts = { noremap = true, silent = true, buffer = bufnr }
-				local function buf_set_keymap(mode, lhs, rhs) vim.keymap.set(mode, lhs, rhs, opts) end
-
-				buf_set_keymap("n", "gh", "<cmd>Lspsaga finder<CR>")
-				buf_set_keymap("n", "gD", vim.lsp.buf.declaration)
-				buf_set_keymap("n", "gd", "<cmd>Lspsaga goto_definition<CR>")
-				buf_set_keymap("n", "gp", vim.lsp.buf.definition)
-				buf_set_keymap("n", "<leader>gt", "<cmd>Lspsaga peek_type_definition<CR>")
-				buf_set_keymap("n", "<leader>sw", "<cmd>Lspsaga show_workspace_diagnostics<CR>")
-				buf_set_keymap("n", "K", "<cmd>Lspsaga hover_doc<CR>")
-				buf_set_keymap("n", "<C-k>", "<cmd>Lspsaga hover_doc<CR>")
-				buf_set_keymap("n", "gi", vim.lsp.buf.implementation)
-				buf_set_keymap("n", "[d", "<cmd>Lspsaga diagnostic_jump_prev<CR>")
-				buf_set_keymap("n", "]d", "<cmd>Lspsaga diagnostic_jump_next<CR>")
-				buf_set_keymap("n", "<leader>o", "<cmd>Lspsaga outline<CR>")
-				buf_set_keymap("n", "<leader>rr", vim.lsp.buf.rename)
-				buf_set_keymap("n", "<leader>br", "<cmd>Lspsaga rename<CR>")
-				buf_set_keymap("n", "<leader>ca", "<cmd>Lspsaga code_action<CR>")
-				buf_set_keymap("n", "<leader>ci", "<cmd>Lspsaga incoming_calls<CR>")
-				buf_set_keymap("n", "<leader>co", "<cmd>Lspsaga outgoing_calls<CR>")
-				buf_set_keymap("n", "<leader>ad", "<cmd>Lspsaga term_toggle<CR>")
-				buf_set_keymap("n", "<leader>lrr", function() vim.cmd("LspRestart") end)
-				buf_set_keymap("n", "<leader>bff", function() vim.lsp.buf.format({ async = false }) end)
-			end
-
-			local lsp_flags = {
-				debounce_text_changes = 500,
-			}
-
-			nvim_lsp.pylsp.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-			})
-
-			nvim_lsp.gopls.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-				settings = {
-					gopls = cfg.gopls_settings,
-				},
-			})
-
-			nvim_lsp.yamlls.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-			})
-
-			nvim_lsp.jsonls.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-			})
-
-			nvim_lsp.sqlls.setup({
-				on_attach = lsp_on_attach,
-				capabilities = capabilities,
-				flags = lsp_flags,
-			})
-
-			table.insert(runtime_path, "lua/?.lua")
-			table.insert(runtime_path, "lua/?/init.lua")
-
-			nvim_lsp.lua_ls.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-				settings = {
-					Lua = {
-						runtime = {
-							version = "LuaJIT",
-							path = runtime_path,
-						},
-						diagnostics = {
-							globals = { "vim" },
-						},
-						workspace = {
-							library = vim.api.nvim_get_runtime_file("", true),
-							checkThirdParty = false,
-						},
-						telemetry = {
-							enable = false,
-						},
-					},
-				},
-			})
-
-			nvim_lsp.hls.setup({})
-
-			nvim_lsp.clangd.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-			})
-
-			nvim_lsp.bashls.setup({
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-			})
-
-			nvim_lsp.elixirls.setup({
-				cmd = { vim.fn.expand("~/self/elixir-ls/release/language_server.sh") },
-				on_attach = lsp_on_attach,
-				flags = lsp_flags,
-				capabilities = capabilities,
-			})
-		end,
-		ft = lsp_langs,
 	},
 	{
 		"glepnir/lspsaga.nvim",
@@ -554,7 +383,27 @@ local plugins = {
 		dependencies = {
 			"nvim-neotest/nvim-nio"
 		},
-		config = function() require("dapui").setup() end,
+		config = function()
+			local dap, dapui = require("dap"), require("dapui")
+
+			dapui.setup()
+
+			dap.listeners.before.attach.dapui_config = function()
+				dapui.open()
+			end
+
+			dap.listeners.before.launch.dapui_config = function()
+				dapui.open()
+			end
+
+			dap.listeners.before.event_terminated.dapui_config = function()
+				dapui.close()
+			end
+
+			dap.listeners.before.event_exited.dapui_config = function()
+				dapui.close()
+			end
+		end,
 	},
 	{
 		"Weissle/persistent-breakpoints.nvim",
@@ -595,7 +444,6 @@ local plugins = {
 			dap.adapters.nlua = function(callback) callback({ type = "server", host = "127.0.0.1", port = 8086 }) end
 		end,
 	},
-	{ "folke/neodev.nvim", opts = {} },
 	{ "MunifTanjim/nui.nvim" },
 	{
 		"sotte/presenting.nvim",
@@ -649,6 +497,159 @@ require("lazy").setup(plugins, {
 local function telescope(method)
 	return function() require("telescope.builtin")[method]() end
 end
+
+local cfg = _G.localconfig and _G.localconfig.lsp_config or {}
+local runtime_path = vim.split(package.path, ";")
+
+vim.lsp.set_log_level("WARN")
+
+local lsp_on_attach = function(client, bufnr)
+	local opts = { noremap = true, silent = true, buffer = bufnr }
+	local function buf_set_keymap(mode, lhs, rhs) vim.keymap.set(mode, lhs, rhs, opts) end
+
+	buf_set_keymap("n", "gh", "<cmd>Lspsaga finder<CR>")
+	buf_set_keymap("n", "gD", vim.lsp.buf.declaration)
+	buf_set_keymap("n", "gd", "<cmd>Lspsaga goto_definition<CR>")
+	buf_set_keymap("n", "gp", vim.lsp.buf.definition)
+	buf_set_keymap("n", "<leader>gt", "<cmd>Lspsaga peek_type_definition<CR>")
+	buf_set_keymap("n", "<leader>sw", "<cmd>Lspsaga show_workspace_diagnostics<CR>")
+	buf_set_keymap("n", "K", "<cmd>Lspsaga hover_doc<CR>")
+	buf_set_keymap("n", "<C-k>", "<cmd>Lspsaga hover_doc<CR>")
+	buf_set_keymap("n", "gi", vim.lsp.buf.implementation)
+	buf_set_keymap("n", "[d", "<cmd>Lspsaga diagnostic_jump_prev<CR>")
+	buf_set_keymap("n", "]d", "<cmd>Lspsaga diagnostic_jump_next<CR>")
+	buf_set_keymap("n", "<leader>o", "<cmd>Lspsaga outline<CR>")
+	buf_set_keymap("n", "<leader>rr", vim.lsp.buf.rename)
+	buf_set_keymap("n", "<leader>br", "<cmd>Lspsaga rename<CR>")
+	buf_set_keymap("n", "<leader>ca", "<cmd>Lspsaga code_action<CR>")
+	buf_set_keymap("n", "<leader>ci", "<cmd>Lspsaga incoming_calls<CR>")
+	buf_set_keymap("n", "<leader>co", "<cmd>Lspsaga outgoing_calls<CR>")
+	buf_set_keymap("n", "<leader>ad", "<cmd>Lspsaga term_toggle<CR>")
+	buf_set_keymap("n", "<leader>lrr", function() vim.cmd("LspRestart") end)
+	buf_set_keymap("n", "<leader>bff", function() vim.lsp.buf.format({ async = false }) end)
+
+end
+
+local lsp_flags = {
+	debounce_text_changes = 500,
+}
+
+local capabilities = require("cmp_nvim_lsp").default_capabilities()
+
+vim.lsp.config("pyright", {
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+	settings = {
+		python = {
+			analysis = {
+				autoSearchPaths = true,
+				useLibraryCodeForTypes = true,
+				diagnosticMode = "openFilesOnly",
+				typeCheckingMode = "basic",
+			},
+		},
+	},
+})
+
+vim.lsp.config("ruff", {
+	on_attach = function(client, bufnr)
+		client.server_capabilities.hoverProvider = false
+		lsp_on_attach(client, bufnr)
+	end,
+	flags = lsp_flags,
+	capabilities = capabilities,
+})
+
+vim.lsp.config("gopls", {
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+	filetypes = { "go", "gomod", "gotmpl", "gowork" },
+	settings = {
+		gopls = cfg.gopls_settings or nil,
+	},
+	cmd = cfg.gopls_command or { "gopls" },
+	root_markers = cfg.gopls_root_markers or { ".git", "go.mod" },
+})
+
+vim.lsp.config("yamlls", {
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+})
+
+vim.lsp.config("sqlls", {
+	on_attach = lsp_on_attach,
+	capabilities = capabilities,
+	flags = lsp_flags,
+})
+
+table.insert(runtime_path, "lua/?.lua")
+table.insert(runtime_path, "lua/?/init.lua")
+
+vim.lsp.config("lua_ls", {
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+	settings = {
+		Lua = {
+			runtime = {
+				version = "LuaJIT",
+				path = runtime_path,
+			},
+			diagnostics = {
+				globals = { "vim" },
+			},
+			workspace = {
+				library = vim.api.nvim_get_runtime_file("", true),
+				checkThirdParty = false,
+			},
+			telemetry = {
+				enable = false,
+			},
+		},
+	},
+})
+
+vim.lsp.config("clangd", {
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+})
+
+vim.lsp.config("bashls", {
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+})
+
+vim.lsp.config("elixirls", {
+	cmd = { vim.fn.expand("~/self/elixir-ls/release/language_server.sh") },
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+})
+
+vim.lsp.config("terraform-ls", {
+	cmd = { "terraform-ls", "serve" },
+	on_attach = lsp_on_attach,
+	flags = lsp_flags,
+	capabilities = capabilities,
+	root_markers = cfg.terraform_root_markers or { ".git" },
+	filetypes = { "terraform", "terraform-vars" },
+})
+
+vim.lsp.enable({
+	"gopls",
+	"lua_ls",
+	"bashls",
+	"clangd",
+	"yamlls",
+	"pyright",
+	"ruff",
+	"terraform-ls",
+})
 
 -- Telescope
 vim.keymap.set("n", "<C-p>", telescope("find_files"), silent)

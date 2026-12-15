@@ -1,5 +1,3 @@
-local ls = require("luasnip")
-local fmta = require("luasnip.extras.fmt").fmta
 local buf_util = require("util.buffer").new()
 local Job = require("plenary.job")
 
@@ -8,95 +6,6 @@ local function_node_types = {
 	method_declaration = true,
 	func_literal = true,
 }
-
----@param node FuncReturnType
-local function transform_func_return_type_to_snippet(node)
-	if node.type == "error" then return fmta('fmt.Errorf("<text>: %w", err)', { text = ls.insert_node(1, "error") }) end
-
-	if node.name then return { ls.insert_node(1, node.name) } end
-
-	return { ls.insert_node(1, "") }
-end
-
----@class FuncReturnType
----@field type string
----@field name string
-
----@private
----@param func_node TSNode
----@return FuncReturnType[]
-local function generate_func_return_from_node(func_node)
-	local node_start, _, node_stop, _ = func_node:range()
-
-	local query = vim.treesitter.query.parse(
-		"go",
-		[[
-	[
-		(function_declaration name: (_)
-			result: [
-				(parameter_list (
-					parameter_declaration
-					  name: (_) @param_name
-					  type: (_) @param_type
-				))
-				(parameter_list (
-					parameter_declaration
-					  type: (_) @param_type
-				))
-				(type_identifier) @param_type
-			]
-		)
-		(method_declaration name: (_)
-			result: [
-				(parameter_list (
-					parameter_declaration
-					  name: (_) @param_name
-					  type: (_) @param_type
-				))
-				(parameter_list (
-					parameter_declaration
-					  type: (_) @param_type
-				))
-				(type_identifier) @param_type
-			]
-		)
-		(func_literal
-			result: [
-				(parameter_list (
-					parameter_declaration
-					  name: (_) @param_name
-					  type: (_) @param_type
-				))
-				(parameter_list (
-					parameter_declaration
-					  type: (_) @param_type
-				))
-				(type_identifier) @param_type
-			]
-		)
-	]
-]]
-	)
-
-	local return_nodes = {}
-	local curr_node = {}
-
-	for id, node in query:iter_captures(func_node, 0, node_start, node_stop) do
-		local name = query.captures[id]
-
-		if name == "param_name" then
-			curr_node["name"] = vim.treesitter.get_node_text(node, 0)
-		elseif name == "param_type" then
-			curr_node["type"] = vim.treesitter.get_node_text(node, 0)
-
-			table.insert(return_nodes, curr_node)
-
-			curr_node = {}
-		end
-	end
-
-	return return_nodes
-end
 
 ---@return TSNode|nil
 local function get_current_function_node()
@@ -124,81 +33,10 @@ local function get_current_function_name()
 	return vim.treesitter.get_node_text(func_node:child(1), 0)
 end
 
-local function create_go_return_type_snippet()
-	local function_node = get_current_function_node()
-
-	if not function_node then return ls.text_node("Not inside of a function") end
-
-	local func_return = generate_func_return_from_node(function_node)
-
-	if not func_return then return ls.text_node("Could not determine result type") end
-
-	local result = {}
-
-	for idx, node in ipairs(func_return) do
-		local sn = {}
-
-		for _, snip in ipairs(transform_func_return_type_to_snippet(node)) do
-			table.insert(sn, snip)
-		end
-
-		table.insert(result, ls.snippet_node(idx, sn))
-
-		if idx < #func_return then table.insert(result, ls.text_node(", ")) end
-	end
-
-	return ls.sn(nil, result)
-end
-
 local function uuid()
 	local id, _ = vim.fn.system("uuidgen | tr '[:upper:]' '[:lower:]'"):gsub('\n', '')
 	return id
 end
-
-ls.add_snippets(nil, {
-	go = {
-		ls.snippet("ctx", { ls.text_node("context.Context") }),
-		ls.snippet(
-			"gomockctrl",
-			fmta(
-				[[
-ctrl := gomock.NewController(t)
-defer ctrl.Finish()
-]],
-				{}
-			)
-		),
-		ls.snippet("ret", fmta("return <result>", { result = ls.dynamic_node(1, create_go_return_type_snippet, nil) })),
-		ls.snippet(
-			"efi",
-			fmta(
-				[[
-<val>, err := <f>(<args>)
-if err != nil {
-	return <result>
-}
-<finish>
-]],
-				{
-					val = ls.insert_node(1),
-					f = ls.insert_node(2),
-					args = ls.insert_node(3),
-					result = ls.dynamic_node(4, create_go_return_type_snippet),
-					finish = ls.insert_node(0),
-				}
-			)
-		),
-		ls.snippet({
-			trig = 'uuid',
-			name = 'UUID',
-			dscr = 'Generate a unique UUID'
-		}, {
-			ls.dynamic_node(1, function() return ls.snippet_node(nil, ls.insert_node(1, uuid())) end)
-		}),
-	},
-}, {
-	key = "go-config",
-})
 
 local function orgImports(wait_ms)
 	local params = vim.lsp.util.make_range_params()
@@ -207,7 +45,7 @@ local function orgImports(wait_ms)
 	for _, res in pairs(result or {}) do
 		for _, r in pairs(res.result or {}) do
 			if r.edit then
-				vim.lsp.util.apply_workspace_edit(r.edit, "UTF-8")
+				vim.lsp.util.apply_workspace_edit(r.edit, "utf-8")
 			else
 				vim.lsp.buf.execute_command(r.command)
 			end
@@ -389,15 +227,10 @@ local function listTestsInFile()
     ]]
 	)
 
-	vim.print(root_node)
 	local func_names = {}
 
 	for id, node, metadata in query:iter_captures(root_node, bufn) do
 		local name = query.captures[id] -- name of the capture in the query
-		local type = node:type() -- type of the captured node
-
-		vim.print(name)
-		vim.print(type)
 
 		if name == "name" then
 			local func_name = vim.treesitter.get_node_text(node, bufn, {
